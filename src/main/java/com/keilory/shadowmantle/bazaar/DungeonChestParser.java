@@ -184,11 +184,11 @@ public final class DungeonChestParser {
         for (Reward reward : rewards) {
             BazaarPrice price = database.findByName(reward.itemName);
             boolean knownInBazaar = price != null;
-            Double unitSell = knownInBazaar ? positive(price.sellPrice()) : null;
-            double total = unitSell == null ? 0.0 : unitSell * reward.quantity;
-            if (unitSell != null) {
+            Double unitSell = DungeonChestCalculator.resolveBazaarPrice(price, true);
+            double total = knownInBazaar ? unitSell * reward.quantity : 0.0;
+            if (knownInBazaar) {
                 rewardValue += total;
-            } else if (!knownInBazaar) {
+            } else {
                 missing.add(reward.itemName + " x" + reward.quantity);
             }
             valuedRewards.add(new ValuedReward(
@@ -203,8 +203,8 @@ public final class DungeonChestParser {
         double keyCost = 0.0;
         boolean keyPriceMissing = false;
         if (requiresKey) {
-            Double keyBuy = keyPrice == null ? null : positive(keyPrice.buyPrice());
-            if (keyBuy == null) {
+            Double keyBuy = DungeonChestCalculator.resolveBazaarPrice(keyPrice, false);
+            if (keyPrice == null) {
                 keyPriceMissing = true;
             } else {
                 keyCost = keyBuy;
@@ -267,10 +267,6 @@ public final class DungeonChestParser {
             return new Reward(matcher.group(1).trim(), Integer.parseInt(matcher.group(2)));
         }
         return new Reward(value.trim(), 1);
-    }
-
-    private static Double positive(Double value) {
-        return value != null && Double.isFinite(value) && value > 0.0 ? value : null;
     }
 
     private static int chestOrder(ChestOffer offer) {
