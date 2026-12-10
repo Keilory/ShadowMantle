@@ -1,5 +1,8 @@
 package com.keilory.shadowmantle.bazaar;
 
+import com.keilory.shadowmantle.core.render.HudLayoutTransform;
+import com.keilory.shadowmantle.config.ShadowMantleSettings;
+
 import com.keilory.shadowmantle.core.ShadowMantleScheduler;
 import com.keilory.shadowmantle.core.event.ScreenRenderEvent;
 import com.keilory.shadowmantle.core.render.Overlay;
@@ -40,19 +43,20 @@ public final class DungeonChestOverlay implements Overlay {
 
     public static void renderSlotHighlight(HandledScreen<?> screen, DrawContext context, Slot slot) {
         DungeonChestOverlay overlay = INSTANCE;
-        if (overlay == null || slot.inventory instanceof PlayerInventory || !slot.hasStack()) return;
+        if (!ShadowMantleSettings.dungeonChestsEnabled || overlay == null || slot.inventory instanceof PlayerInventory || !slot.hasStack()) return;
         ScreenState state = overlay.stateManager.get(screen);
         if (state == null || state.closed || state.snapshot == null) return;
         Highlight highlight = state.snapshot.highlights().get(slot.id);
         if (highlight != null) drawSlotIndicator(context, screen, slot, highlight.background(), highlight.border());
     }
     public static void onSlotChanged(ScreenHandler handler, int slotId) {
-        DungeonChestOverlay overlay = INSTANCE; if (overlay == null) return;
+        DungeonChestOverlay overlay = INSTANCE; if (!ShadowMantleSettings.dungeonChestsEnabled || overlay == null) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof HandledScreen<?> screen) || screen.getScreenHandler() != handler) return;
         overlay.invalidateAndSchedule(screen);
     }
     public void onScreenOpened(HandledScreen<?> screen) {
+        if (!ShadowMantleSettings.dungeonChestsEnabled) return;
         ScreenState state = stateManager.getOrCreate(screen); state.closed = false; state.generation++; state.snapshot = null; scheduleCalculation(screen, state);
     }
     public void onScreenClosed(HandledScreen<?> screen) { stateManager.remove(screen); }
@@ -88,11 +92,12 @@ public final class DungeonChestOverlay implements Overlay {
     }
     @Override public void render(ScreenRenderEvent event) { renderAfterScreen(event.screen(), event.context()); }
     private void renderAfterScreen(Screen screen, DrawContext context) {
+        if (!ShadowMantleSettings.dungeonChestsEnabled) return;
         if (!(screen instanceof HandledScreen<?> handledScreen)) return; ScreenState state = stateManager.get(handledScreen); if (state == null || state.closed || state.snapshot == null) return;
         RenderSnapshot snapshot = state.snapshot; if (snapshot.type() != DungeonChestScreenType.SELECTION && snapshot.type() != DungeonChestScreenType.REWARD) return;
-        int x = panelX(handledScreen.width, PANEL_WIDTH); int y = Math.max(4, handledScreen.height / 2 - snapshot.panelHeight() / 2); drawPanel(context, x, y, PANEL_WIDTH, snapshot.panelHeight(), snapshot.title());
+        int x = panelX(handledScreen.width, PANEL_WIDTH); int y = Math.max(4, handledScreen.height / 2 - snapshot.panelHeight() / 2); HudLayoutTransform.push(context, "chest_overlay", x + PANEL_WIDTH / 2.0f, y + snapshot.panelHeight() / 2.0f); try { drawPanel(context, x, y, PANEL_WIDTH, snapshot.panelHeight(), snapshot.title());
         TextRenderer renderer = MinecraftClient.getInstance().textRenderer;
-        for (RenderLine line : snapshot.lines()) { context.drawTextWithShadow(renderer, line.text(), x + PANEL_PADDING, y + line.yOffset(), line.color()); if (line.secondaryText() != null) context.drawTextWithShadow(renderer, line.secondaryText(), x + PANEL_PADDING + line.secondaryXOffset(), y + line.yOffset(), line.secondaryColor()); }
+        for (RenderLine line : snapshot.lines()) { context.drawTextWithShadow(renderer, line.text(), x + PANEL_PADDING, y + line.yOffset(), line.color()); if (line.secondaryText() != null) context.drawTextWithShadow(renderer, line.secondaryText(), x + PANEL_PADDING + line.secondaryXOffset(), y + line.yOffset(), line.secondaryColor()); } } finally { HudLayoutTransform.pop(context); }
     }
     private static String trimToPanel(String value, TextRenderer renderer) { return renderer.trimToWidth(value, PANEL_WIDTH - PANEL_PADDING * 2); }
     private static void drawPanel(DrawContext context, int x, int y, int width, int height, OrderedText title) { context.fill(x, y, x + width, y + height, BG); context.fill(x, y, x + width, y + 1, BORDER); context.fill(x, y + height - 1, x + width, y + height, BORDER); context.fill(x, y, x + 1, y + height, BORDER); context.fill(x + width - 1, y, x + width, y + height, BORDER); context.drawCenteredTextWithShadow(MinecraftClient.getInstance().textRenderer, title, x + width / 2, y + 6, WHITE); }

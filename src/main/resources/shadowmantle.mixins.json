@@ -5,16 +5,25 @@
   "compatibilityLevel": "JAVA_21",
   "client": [
     "ScreenAccessor",
+    "ClickableWidgetAccessor",
+    "MinecraftClientSessionAccessor",
+    "TitleScreenNicknameMixin",
+    "PauseScreenSettingsMixin",
     "ScreenHandlerRenderStateMixin",
     "YggdrasilServicesKeyInfoMixin",
-    "EntityGlowMixin",
     "MinecraftClientOutlineMixin",
+    "MinecraftClientChestAttackMixin",
+    "ClientPlayerAutoSprintMixin",
     "EntityMixin",
     "PlayerListHudAccessor",
     "WorldRendererMixin",
-	"HandledScreenAccessor",
-	"HandledScreenRenderMixin",
-	"ScreenHandlerRenderStateMixin"
+    "HandledScreenAccessor",
+    "HandledScreenRenderMixin",
+    "ChocolateFactorySlotRenderMixin",
+    "InGameHudLayoutMixin",
+    "DrawContextHudCaptureMixin",
+    "ExperienceBarLayoutMixin",
+    "BarExperienceLevelMixin"
   ],
   "injectors": {
     "defaultRequire": 1

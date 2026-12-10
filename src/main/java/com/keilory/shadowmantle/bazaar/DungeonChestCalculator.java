@@ -1,5 +1,7 @@
 package com.keilory.shadowmantle.bazaar;
 
+import com.keilory.shadowmantle.config.ShadowMantleSettings;
+
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -10,15 +12,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 final class DungeonChestCalculator {
-    private static final int GREEN = 0xFF55FF55;
-    private static final int RED = 0xFFFF5555;
+    private static int GREEN() { return ShadowMantleSettings.chestBestColor; }
+    private static int RED() { return ShadowMantleSettings.chestWorstColor; }
     private static final int GRAY = 0xFFAAAAAA;
     private static final int WHITE = 0xFFFFFFFF;
     private static final int YELLOW = 0xFFFFFF55;
     private static final int UNAVAILABLE_SLOT_BG = 0x60FF3333;
     private static final int UNAVAILABLE_SLOT_BORDER = 0xFFFF5555;
     private static final Pattern QUANTITY_SUFFIX = Pattern.compile("^(.*?)(?:\\s+[x×](\\d+))$");
-    private static final List<String> CHEST_NAMES = List.of("Wood", "Gold", "Diamond", "Emerald", "Obsidian", "Bedrock");
     private static final Map<String, DungeonChestParser.ChestOffer> LAST_SELECTION = new ConcurrentHashMap<>();
 
     private DungeonChestCalculator() {}
@@ -38,7 +39,7 @@ final class DungeonChestCalculator {
             if (!slot.itemName().trim().equalsIgnoreCase("The Catacombs")) continue;
             boolean unavailable = slot.tooltipLines().stream().map(DungeonChestCalculator::normalize)
                     .anyMatch(line -> line.equalsIgnoreCase("no more chests to open!") || line.equalsIgnoreCase("you can't open more chests!"));
-            highlights.put(slot.slotId(), new Highlight(unavailable ? UNAVAILABLE_SLOT_BG : withAlpha(GREEN, 0x70), unavailable ? UNAVAILABLE_SLOT_BORDER : GREEN));
+            highlights.put(slot.slotId(), new Highlight(unavailable ? UNAVAILABLE_SLOT_BG : withAlpha(GREEN(), 0x70), unavailable ? UNAVAILABLE_SLOT_BORDER : GREEN()));
         }
         return new CalculationResult(DungeonChestScreenType.CROESUS, 0, "", List.of(), Map.copyOf(highlights));
     }
@@ -49,7 +50,7 @@ final class DungeonChestCalculator {
         int openedCount = 0;
         for (RawSlotData slot : raw.slots()) {
             String chestName = normalize(slot.itemName());
-            if (!CHEST_NAMES.contains(chestName)) continue;
+            if (!ScreenClassifier.isChestName(chestName)) continue;
             List<String> tooltip = slot.tooltipLines();
             boolean opened = tooltip.stream().map(DungeonChestCalculator::normalize).anyMatch(line -> line.equalsIgnoreCase("already opened!"));
             if (opened) openedCount++;
@@ -101,30 +102,30 @@ final class DungeonChestCalculator {
             }
         }
         if (availableCount == 0 || offers.isEmpty()) {
-            return new CalculationResult(DungeonChestScreenType.SELECTION, 48, "Dungeon Chest Profit", List.of(new CalculationLine("NO MORE AVAILABLE CHESTS", RED, null, 0, 25)), Map.of());
+            return new CalculationResult(DungeonChestScreenType.SELECTION, 48, "Dungeon Chest Profit", List.of(new CalculationLine("NO MORE AVAILABLE CHESTS", RED(), null, 0, 25)), Map.of());
         }
         List<CalculationLine> lines = new ArrayList<>();
         int y = 20;
         for (DungeonChestParser.ChestOffer offer : offers) {
             String chest = capitalize(offer.chestName());
             String status = offer.available() ? "AVAILABLE" : "UNAVAILABLE";
-            int statusColor = offer.available() ? GREEN : RED;
+            int statusColor = offer.available() ? GREEN() : RED();
             lines.add(new CalculationLine(chest, chestNameColor(chest), status, statusColor, y));
             y += 11;
-            String costs = "-" + BazaarTooltip.formatCoins(offer.chestCost()) + " [c]";
+            String costs = (Double.isFinite(offer.chestCost()) ? "-" + BazaarTooltip.formatCoins(offer.chestCost()) : "-N/A") + " [c]";
             if (offer.requiresKey()) costs += offer.keyPriceMissing() ? " -N/A [k]" : " -" + BazaarTooltip.formatCoins(offer.keyCost()) + " [k]";
             lines.add(new CalculationLine(trimWithoutFont("Value " + BazaarTooltip.formatCoins(offer.rewardValue()) + "  " + costs), GRAY, null, 0, y));
             y += 11;
             String profit = "Profit " + signedCoins(offer.netProfit());
             if (!offer.missingPrices().isEmpty()) profit += "  Missing: " + offer.missingPrices().size();
-            lines.add(new CalculationLine(trimWithoutFont(profit), offer.netProfit() >= 0 ? GREEN : RED, null, 0, y));
+            lines.add(new CalculationLine(trimWithoutFont(profit), offer.netProfit() >= 0 ? GREEN() : RED(), null, 0, y));
             y += 22;
         }
         return new CalculationResult(DungeonChestScreenType.SELECTION, 24 + offers.size() * 44, "Dungeon Chest Profit", List.copyOf(lines), Map.copyOf(highlights));
     }
 
     private static CalculationResult calculateReward(RawScreenData raw, BazaarPriceDatabase database) throws SQLException {
-        String chestName = chestTierName(raw.title());
+        String chestName = ScreenClassifier.chestTierName(raw.title());
         List<RawSlotData> rewardSlots = new ArrayList<>();
         boolean started = false;
         for (RawSlotData slot : raw.slots()) {
@@ -141,24 +142,24 @@ final class DungeonChestCalculator {
         if (selected != null) {
             BazaarPrice keyPrice = selected.requiresKey() ? database.findByName("Dungeon Chest Key") : null;
             offer = buildOffer(chestName, true, rewards, selected.chestCost(), selected.requiresKey(), keyPrice, false, database);
-        } else offer = buildOffer(chestName, true, rewards, 0.0, false, null, false, database);
+        } else offer = buildOffer(chestName, true, rewards, Double.NaN, false, null, false, database);
         double maxRewardValue = Double.NEGATIVE_INFINITY;
         for (DungeonChestParser.ValuedReward reward : offer.rewards()) if (isPricedReward(reward)) maxRewardValue = Math.max(maxRewardValue, reward.totalValue());
         java.util.HashMap<Integer, Highlight> highlights = new java.util.HashMap<>();
         for (int i = 0; i < rewardSlots.size() && i < offer.rewards().size(); i++) {
             DungeonChestParser.ValuedReward reward = offer.rewards().get(i);
-            if (Double.isFinite(maxRewardValue) && isPricedReward(reward) && Double.compare(reward.totalValue(), maxRewardValue) == 0) highlights.put(rewardSlots.get(i).slotId(), new Highlight(withAlpha(GREEN, 0x70), GREEN));
+            if (Double.isFinite(maxRewardValue) && isPricedReward(reward) && Double.compare(reward.totalValue(), maxRewardValue) == 0) highlights.put(rewardSlots.get(i).slotId(), new Highlight(withAlpha(GREEN(), 0x70), GREEN()));
         }
         int rows = Math.min(offer.rewards().size(), 7);
-        int panelHeight = 54 + rows * 18 + (offer.missingPrices().isEmpty() ? 0 : 20);
+        int panelHeight = 54 + rows * 18 + (offer.missingPrices().isEmpty() && !offer.keyPriceMissing() && Double.isFinite(offer.chestCost()) ? 0 : 20);
         List<CalculationLine> lines = new ArrayList<>();
         lines.add(new CalculationLine("Rewards: " + BazaarTooltip.formatCoins(offer.rewardValue()), WHITE, null, 0, 20));
-        lines.add(new CalculationLine("Net: " + signedCoins(offer.netProfit()), offer.netProfit() >= 0 ? GREEN : RED, null, 0, 33));
+        lines.add(new CalculationLine("Net: " + signedCoins(offer.netProfit()), offer.netProfit() >= 0 ? GREEN() : RED(), null, 0, 33));
         int y = 49;
         for (int i = 0; i < rows; i++) {
             DungeonChestParser.ValuedReward reward = offer.rewards().get(i);
             String value = reward.knownInBazaar() ? BazaarTooltip.formatCoins(reward.totalValue()) : "N/A";
-            lines.add(new CalculationLine(trimWithoutFont(reward.itemName() + " x" + reward.quantity() + ": " + value), reward.knownInBazaar() ? GRAY : RED, null, 0, y));
+            lines.add(new CalculationLine(trimWithoutFont(reward.itemName() + " x" + reward.quantity() + ": " + value), reward.knownInBazaar() ? GRAY : RED(), null, 0, y));
             y += 18;
         }
         if (offer.rewards().size() > rows) { lines.add(new CalculationLine("+" + (offer.rewards().size() - rows) + " more", GRAY, null, 0, y)); y += 13; }
@@ -174,16 +175,18 @@ final class DungeonChestCalculator {
         return new DungeonChestParser.Reward(parsed.itemName(), slot.count());
     }
 
-    private static DungeonChestParser.ChestOffer buildOffer(String chestName, boolean opened, List<DungeonChestParser.Reward> rewards, double chestCost, boolean requiresKey, BazaarPrice keyPrice, boolean available, BazaarPriceDatabase database) throws SQLException {
+    private static DungeonChestParser.ChestOffer buildOffer(String chestName, boolean opened, List<DungeonChestParser.Reward> rewards, double chestCost, boolean requiresKey, BazaarPrice keyPrice,
+                                                          boolean available, BazaarPriceDatabase database) throws SQLException {
         double rewardValue = 0.0;
         List<String> missing = new ArrayList<>();
         List<DungeonChestParser.ValuedReward> valuedRewards = new ArrayList<>();
         for (DungeonChestParser.Reward reward : rewards) {
             BazaarPrice price = database.findByName(reward.itemName());
-            boolean known = price != null;
-            Double unitSell = known ? positive(price.sellPrice()) : null;
+            Double unitSell = price == null ? null : positive(price.sellPrice());
+            boolean known = unitSell != null;
             double total = unitSell == null ? 0.0 : unitSell * reward.quantity();
-            if (unitSell != null) rewardValue += total; else if (!known) missing.add(reward.itemName() + " x" + reward.quantity());
+            if (unitSell != null) rewardValue += total;
+            else missing.add(reward.itemName() + " x" + reward.quantity());
             valuedRewards.add(new DungeonChestParser.ValuedReward(reward.itemName(), reward.quantity(), unitSell, total, known));
         }
         double keyCost = 0.0;
@@ -192,7 +195,11 @@ final class DungeonChestCalculator {
             Double keyBuy = keyPrice == null ? null : positive(keyPrice.buyPrice());
             if (keyBuy == null) keyMissing = true; else keyCost = keyBuy;
         }
-        return new DungeonChestParser.ChestOffer(chestName, opened, valuedRewards, rewardValue, chestCost, requiresKey, keyCost, keyMissing, rewardValue - chestCost - keyCost, missing, available);
+        double netProfit = calculateNetProfit(rewardValue, chestCost, keyCost,
+                requiresKey, keyMissing, !missing.isEmpty());
+        return new DungeonChestParser.ChestOffer(chestName, opened, valuedRewards,
+                rewardValue, chestCost, requiresKey, keyCost, keyMissing,
+                netProfit, missing, available);
     }
 
     private static DungeonChestParser.ChestOffer withAvailable(DungeonChestParser.ChestOffer offer, boolean available) {
@@ -215,6 +222,17 @@ final class DungeonChestCalculator {
         return -1;
     }
 
+    static double calculateNetProfit(double rewardValue, double chestCost,
+                                      double keyCost, boolean requiresKey,
+                                      boolean keyMissing, boolean rewardPriceMissing) {
+        if (!Double.isFinite(rewardValue) || !Double.isFinite(chestCost)
+                || (requiresKey && (keyMissing || !Double.isFinite(keyCost)))
+                || rewardPriceMissing) {
+            return Double.NaN;
+        }
+        return rewardValue - chestCost - (requiresKey ? keyCost : 0.0);
+    }
+
     private static double parseChestCost(List<String> tooltip) {
         for (int i = 0; i + 1 < tooltip.size(); i++) {
             if (!normalize(tooltip.get(i)).equalsIgnoreCase("cost")) continue;
@@ -222,10 +240,11 @@ final class DungeonChestCalculator {
             if (value.equalsIgnoreCase("free")) return 0.0;
             if (value.toLowerCase(Locale.ROOT).endsWith(" coins")) {
                 Double parsed = BazaarParser.parseCoins(value.substring(0, value.length() - 6));
-                return parsed == null ? 0.0 : parsed;
+                return parsed == null ? Double.NaN : parsed;
             }
+            return Double.NaN;
         }
-        return 0.0;
+        return Double.NaN;
     }
 
     private static boolean isPricedReward(DungeonChestParser.ValuedReward reward) {
@@ -235,14 +254,20 @@ final class DungeonChestCalculator {
     private static int chestOrder(DungeonChestParser.ChestOffer offer) { return chestOrder(offer.chestName()); }
 
     private static int chestOrder(String name) {
-        int index = CHEST_NAMES.indexOf(capitalize(name));
-        return index < 0 ? Integer.MAX_VALUE : index;
+        int index = switch (ScreenClassifier.chestTierName(name).toLowerCase(Locale.ROOT)) {
+            case "wood" -> 0;
+            case "gold" -> 1;
+            case "diamond" -> 2;
+            case "emerald" -> 3;
+            case "obsidian" -> 4;
+            case "bedrock" -> 5;
+            default -> 99;
+        };
+        return index;
     }
 
     private static String chestTierName(String name) {
-        String normalized = normalize(name).toLowerCase(Locale.ROOT);
-        for (String chestName : CHEST_NAMES) if (normalized.contains(chestName.toLowerCase(Locale.ROOT))) return chestName;
-        return "Wood";
+        return ScreenClassifier.chestTierName(name);
     }
 
     private static String signedCoins(double value) {
@@ -262,7 +287,7 @@ final class DungeonChestCalculator {
         };
     }
 
-    private static int profitRankColor(double percent) { return percent >= 0.5 ? GREEN : RED; }
+    private static int profitRankColor(double percent) { return percent >= 0.5 ? GREEN() : RED(); }
 
     private static int withAlpha(int color, int alpha) { return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24); }
 

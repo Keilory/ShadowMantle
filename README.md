@@ -1,14 +1,20 @@
 # ShadowMantle
 
-Client-side Fabric QoL mod for Minecraft 1.21.10, focused on Hypixel-style SkyBlock servers rather than a single server implementation.
-
-ShadowMantle provides focused utilities that make common SkyBlock activities easier to read, calculate, and manage. Features are modular and can be enabled or disabled independently for distribution builds.
+Client-side Fabric QoL mod for Minecraft 1.21.10, focused on Hypixel-style SkyBlock servers.
 
 ## Features
 
-- Bazaar scanner and tooltip
+- Bazaar scanner, price tracking and tooltips
 - Dungeon chest calculator
-- Dungeon mob glow
+- Dungeon mob and ally highlighting
+- Dungeon navigation, door guidance and score tracking
+- Hypixel dungeon minimap with calibrated room layout, live local-player position and teammate markers
+- Three Weirdos solver and reward-chest highlighting
+- Chocolate Factory rabbit optimizer, upgrade highlighting and optional auto-upgrade
+- Chronomatron, Ultrasequencer and Superpairs helpers
+- Configurable HUD overlays, settings GUI, nickname tools and configuration sharing
+
+All supported features are included in the standard mod JAR. Runtime settings control feature behavior; the build does not remove source files or generate reduced variants.
 
 ## Requirements
 
@@ -17,64 +23,36 @@ ShadowMantle provides focused utilities that make common SkyBlock activities eas
 - Fabric API 0.138.4+1.21.10
 - Java 21
 
-## Development
-
-Clone the repository, use Java 21, and run the Fabric development client through the Gradle Wrapper.
+## Build
 
 Linux/macOS:
 
 ```bash
-./gradlew runClient
+./gradlew clean build
 ```
 
 Windows:
 
 ```bat
-gradlew.bat runClient
+gradlew.bat clean build
 ```
 
-For a Windows convenience launcher:
+The full mod JAR is written to `build/libs/`. Gradle's `build` lifecycle also runs the unit tests.
 
-```text
-scripts/windows/start-shadowmantle.bat
-```
+## Development
 
-## Distribution builds
+Run the Fabric development client with `./gradlew runClient` (Windows: `gradlew.bat runClient`).
 
-`build_config.py` provides an interactive feature configurator for distribution builds. The default profile enables all supported features.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for package responsibilities, lifecycle boundaries and subsystem notes.
 
-```bash
-python build_config.py
-```
+## Configuration and local data
 
-The generated JAR is written to `dist/`. Build profiles are named according to the features they contain, for example `full` or `no-dungeon-glow`.
+Settings are stored in `.minecraft/config/shadowmantle.properties`. Nickname data, Bazaar prices and preserved database backups are stored under `.minecraft/config/shadowmantle/`.
 
-## Mod testing client
+Gradle dependency checksums are maintained in `gradle/verification-metadata.xml`. Review checksum changes when dependencies are updated.
 
-The repository includes a separate production-style Fabric client for testing external Fabric mods without loading ShadowMantle's development environment.
-
-Place test mods in:
-
-```text
-test-client/mods/
-```
-
-Then launch the test client on Windows with:
-
-```bat
-gradlew.bat prodTestClient
-```
-
-Only JAR files from `test-client/mods/` are passed to the test client. The test client keeps its runtime data under `test-client/`, separate from the normal development `run/` directory.
-
-## Configuration
-
-ShadowMantle stores persistent data under:
-
-```text
-.minecraft/config/shadowmantle/
-```
+The optional nickname feature changes the client-side Minecraft session identity to an offline nickname. It does not provide a new authenticated account or access token; some online servers may reject that session.
 
 ## License
 
-ShadowMantle is licensed under the MIT License. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

@@ -6,16 +6,16 @@ import net.minecraft.client.font.TextRenderer;
 import net.minecraft.text.Text;
 
 final class Ui {
-    static final int BG = 0xF50B0E14;
-    static final int BG_PANEL = 0xF5161921;
-    static final int BG_CARD = 0xFF1D222C;
-    static final int BG_CARD_HOVER = 0xFF252C38;
-    static final int BG_TRACK = 0xFF11151C;
-    static final int ACCENT = 0xFF7C6CFF;
-    static final int ACCENT_DARK = 0xFF302B54;
-    static final int TEXT_PRIMARY = 0xFFF4F5FA;
-    static final int TEXT_SECONDARY = 0xFFD0D3DC;
-    static final int TEXT_MUTED = 0xFF858B9A;
+    static final int BG = 0xF5101521;
+    static final int BG_PANEL = 0xF5161E2C;
+    static final int BG_CARD = 0xFF1D2635;
+    static final int BG_CARD_HOVER = 0xFF2A3548;
+    static final int BG_TRACK = 0xFF111721;
+    static final int ACCENT = 0xFF9A8BFF;
+    static final int ACCENT_DARK = 0xFF302B52;
+    static final int TEXT_PRIMARY = 0xFFF2F4FA;
+    static final int TEXT_SECONDARY = 0xFFAEB9CC;
+    static final int TEXT_MUTED = 0xFF818DA4;
     static final int GOOD = 0xFF5DE2A5;
     static final int BAD = 0xFFFF667A;
 

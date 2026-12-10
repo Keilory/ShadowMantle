@@ -1,6 +1,5 @@
 plugins {
     id 'fabric-loom' version "${loom_version}"
-    id 'maven-publish'
 }
 
 version = project.mod_version
@@ -15,26 +14,18 @@ dependencies {
     mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
     modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
-    include implementation("org.xerial:sqlite-jdbc:${project.sqlite_version}")
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:6.1.3'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher:6.1.3'
 }
 
-// Build configurator writes this file temporarily for custom builds.
-// Dev runs are unaffected because no module profile means full sources.
-def disabledModulesFile = file('.shadowmantle_disabled_modules')
-if (disabledModulesFile.exists()) {
-    def disabledModules = disabledModulesFile.readLines().findAll { it.trim() }
-    sourceSets {
-        main {
-            java {
-                disabledModules.each { module ->
-                    exclude "**/${module}/**"
-                }
-            }
-        }
-    }
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
 }
 
 loom {
+    accessWidenerPath = file("src/main/resources/shadowmantle.accesswidener")
+
     runs {
         client {
             client()
@@ -44,17 +35,6 @@ loom {
             vmArg '-Dfile.encoding=UTF-8'
         }
     }
-}
-
-// Separate production-style Minecraft instance for testing arbitrary Fabric mods.
-// Only JARs placed in test-client/mods are loaded; the development ShadowMantle
-// source set is not injected into this client.
-tasks.register("prodTestClient", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
-    runDir = file("test-client")
-    mods.from(fileTree("test-client/mods") {
-        include "*.jar"
-    })
-    jvmArgs.add("-Dfile.encoding=UTF-8")
 }
 
 processResources {
@@ -78,7 +58,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 java {
-    withSourcesJar()
     sourceCompatibility = JavaVersion.VERSION_21
     targetCompatibility = JavaVersion.VERSION_21
 }
@@ -86,17 +65,5 @@ java {
 jar {
     from('LICENSE') {
         rename { "${it}_${project.archives_base_name}" }
-    }
-
-    from('THIRD-PARTY-NOTICES') {
-        into('/')
-    }
-}
-
-publishing {
-    publications {
-        create('mavenJava', MavenPublication) {
-            from components.java
-        }
     }
 }

@@ -46,7 +46,6 @@ record RenderSnapshot(
         Map<Integer, Highlight> highlights
 ) {}
 
-enum DungeonChestScreenType { OTHER, CROESUS, SELECTION, REWARD }
 
 final class ScreenState {
     long generation;

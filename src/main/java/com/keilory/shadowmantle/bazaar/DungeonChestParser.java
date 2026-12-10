@@ -20,41 +20,32 @@ import java.util.regex.Pattern;
 
 public final class DungeonChestParser {
     private static final Pattern QUANTITY_SUFFIX = Pattern.compile("^(.*?)(?:\\s+[x×](\\d+))$");
-    private static final List<String> CHEST_NAMES = List.of(
-            "Wood", "Gold", "Diamond", "Emerald", "Obsidian", "Bedrock"
-    );
     private static final Map<String, ChestOffer> LAST_SELECTION = new HashMap<>();
 
     private DungeonChestParser() {
     }
 
     public static boolean isCroesus(HandledScreen<?> screen) {
-        return normalize(screen.getTitle().getString()).equalsIgnoreCase("Croesus");
+        return ScreenClassifier.isCroesus(screen.getTitle().getString());
     }
 
     public static boolean isChestSelection(HandledScreen<?> screen) {
-        String title = normalize(screen.getTitle().getString());
-        return title.toLowerCase(Locale.ROOT).startsWith("the catacombs - floor ");
+        return ScreenClassifier.isCatacombsSelection(screen.getTitle().getString());
     }
 
     public static boolean isRewardChest(HandledScreen<?> screen) {
-        return isChestName(screen.getTitle().getString());
+        return ScreenClassifier.isRewardChest(
+                screen.getTitle().getString(),
+                ScreenClassifier.hasRewardChestMarker(screen)
+        );
     }
 
     public static boolean isChestName(String name) {
-        String normalized = normalize(name);
-        return CHEST_NAMES.stream().anyMatch(chest -> normalized.equalsIgnoreCase(chest) ||
-                normalized.equalsIgnoreCase(chest + " Chest"));
+        return ScreenClassifier.isChestName(name);
     }
 
     private static String chestTierName(String name) {
-        String normalized = normalize(name);
-        for (String chest : CHEST_NAMES) {
-            if (normalized.equalsIgnoreCase(chest) || normalized.equalsIgnoreCase(chest + " Chest")) {
-                return chest;
-            }
-        }
-        return normalized;
+        return ScreenClassifier.chestTierName(name);
     }
 
     public static List<ChestOffer> parseSelection(HandledScreen<?> screen, BazaarPriceDatabase database)
@@ -67,8 +58,8 @@ public final class DungeonChestParser {
                 continue;
             }
             ItemStack stack = slot.getStack();
-            String chestName = normalize(stack.getName().getString());
-            if (!CHEST_NAMES.contains(chestName)) {
+            String chestName = ScreenClassifier.normalize(stack.getName().getString()).toLowerCase(Locale.ROOT);
+            if (!ScreenClassifier.isChestName(chestName)) {
                 continue;
             }
 
@@ -117,8 +108,6 @@ public final class DungeonChestParser {
             offers.add(offer);
         }
 
-        // Croesus allows at most two chest openings. If two chests are already
-        // opened, every remaining chest is visibly unavailable.
         if (openedCount >= 2) {
             for (int i = 0; i < offers.size(); i++) {
                 ChestOffer offer = offers.get(i);
@@ -128,8 +117,6 @@ public final class DungeonChestParser {
             }
         }
 
-        // Keep all parsed offers cached so the opened reward screen can still
-        // recover the chest cost/key requirement after the selection screen closes.
         for (ChestOffer offer : offers) {
             LAST_SELECTION.put(offer.chestName().toLowerCase(Locale.ROOT), offer);
         }

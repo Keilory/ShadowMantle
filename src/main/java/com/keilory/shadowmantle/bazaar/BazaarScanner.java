@@ -1,5 +1,7 @@
 package com.keilory.shadowmantle.bazaar;
 
+import com.keilory.shadowmantle.config.ShadowMantleSettings;
+
 import com.keilory.shadowmantle.core.ShadowMantleScheduler;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.gui.screen.ingame.HandledScreen;
@@ -32,6 +34,7 @@ public final class BazaarScanner {
     private ScreenHandler dirtyHandler;
     private boolean dirty;
     private boolean scanRunning;
+    private int externalDeletionCheckTicks;
 
     private ScreenHandler snapshotHandler;
     private final Map<Integer, BazaarSlotSnapshot> slotSnapshots = new LinkedHashMap<>();
@@ -47,7 +50,7 @@ public final class BazaarScanner {
 
     public static void onSlotChanged(ScreenHandler handler, int slotId) {
         BazaarScanner scanner = INSTANCE;
-        if (scanner == null) return;
+        if (scanner == null || !ShadowMantleSettings.bazaarScannerEnabled) return;
         if (slotId >= 0 && slotId < handler.slots.size() && handler.slots.get(slotId).inventory instanceof PlayerInventory) return;
         MinecraftClient client = MinecraftClient.getInstance();
         if (!(client.currentScreen instanceof HandledScreen<?> screen)) return;
@@ -56,11 +59,21 @@ public final class BazaarScanner {
     }
 
     public void onClientTick(MinecraftClient client) {
+        if (!ShadowMantleSettings.bazaarScannerEnabled) { resetNavigation(); return; }
+        if (externalDeletionCheckTicks-- <= 0) {
+            externalDeletionCheckTicks = 100;
+            try {
+                database.checkForExternalDeletion();
+            } catch (SQLException error) {
+                System.err.println("[ShadowMantle] Failed to recover deleted Bazaar database: " + error.getMessage());
+            }
+        }
         flushIfDirty(client);
         validateBazaarSession(client);
     }
 
     public void onScreenOpened(HandledScreen<?> handledScreen) {
+        if (!ShadowMantleSettings.bazaarScannerEnabled) return;
         if (isBazaarRoot(handledScreen)) beginBazaarSession(handledScreen);
         else if (inBazaarNavigation && hasContainerSlots(handledScreen)) bazaarSessionScreens.add(handledScreen);
         else return;
