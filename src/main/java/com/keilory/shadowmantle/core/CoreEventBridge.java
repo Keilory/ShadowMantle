@@ -1,6 +1,8 @@
 package com.keilory.shadowmantle.core;
 
 import com.keilory.shadowmantle.core.event.ClientTickEvent;
+import com.keilory.shadowmantle.core.event.GameMessageEvent;
+import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import com.keilory.shadowmantle.core.event.ScreenClosedEvent;
 import com.keilory.shadowmantle.core.event.ScreenOpenedEvent;
 import com.keilory.shadowmantle.core.event.ScreenRenderEvent;
@@ -12,6 +14,9 @@ public final class CoreEventBridge {
     private CoreEventBridge() { }
 
     public static void register(ShadowMantleCore core) {
+        ClientReceiveMessageEvents.GAME.register((message, overlay) ->
+                core.events().post(new GameMessageEvent(message, overlay)));
+
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
             if (!(screen instanceof HandledScreen<?> handledScreen)) return;
             core.events().post(new ScreenOpenedEvent(handledScreen));

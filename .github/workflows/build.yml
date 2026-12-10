@@ -1,0 +1,83 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+      - name: Build and test the complete mod
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean build
+      - name: Verify the full remapped mod JAR
+        shell: bash
+        run: |
+          set -euo pipefail
+          jar_file="$(find build/libs -maxdepth 1 -type f -name '*.jar' ! -name '*-dev.jar' ! -name '*-sources.jar' -print -quit)"
+          test -n "$jar_file"
+          jar tf "$jar_file" > build/jar-contents.txt
+          for resource in fabric.mod.json shadowmantle.mixins.json shadowmantle.accesswidener icon.png; do
+            grep -Fxq "$resource" build/jar-contents.txt || {
+              echo "Missing required JAR resource: $resource" >&2
+              exit 1
+            }
+          done
+          while IFS= read -r compiled_class; do
+            class_path="${compiled_class#build/classes/java/main/}"
+            grep -Fxq "$class_path" build/jar-contents.txt || {
+              echo "Compiled class missing from full JAR: $class_path" >&2
+              exit 1
+            }
+          done < <(find build/classes/java/main -type f -name '*.class' | sort)
+          echo "Verified every compiled Java class and required Fabric resource in $jar_file."
+      - name: Review dependency changes
+        if: github.event_name == 'pull_request' && github.event.repository.private == false
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: moderate
+      - name: Explain skipped dependency review for private repositories
+        if: github.event_name == 'pull_request' && github.event.repository.private == true
+        run: |
+          echo "::notice::Dependency Review is skipped because this private repository does not have GitHub Advanced Security / Dependency Graph enabled."
+
+  dependency-submission:
+    if: github.event_name != 'pull_request' && (github.event.repository.private == false || vars.ENABLE_DEPENDENCY_SUBMISSION == 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Ensure Gradle wrapper is executable
+        run: chmod +x gradlew
+      - name: Set up Java 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          validate-wrappers: true
+      - name: Submit Gradle dependency graph
+        uses: gradle/actions/dependency-submission@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1

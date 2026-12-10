@@ -9,11 +9,13 @@
   ],
   "license": "MIT",
   "environment": "client",
+  "icon": "icon.png",
   "entrypoints": {
     "client": [
       "com.keilory.shadowmantle.ShadowMantleClient"
     ]
   },
+  "accessWidener": "shadowmantle.accesswidener",
   "mixins": [
     "shadowmantle.mixins.json"
   ],
