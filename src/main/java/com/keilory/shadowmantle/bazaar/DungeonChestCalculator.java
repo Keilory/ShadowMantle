@@ -182,18 +182,19 @@ final class DungeonChestCalculator {
         List<DungeonChestParser.ValuedReward> valuedRewards = new ArrayList<>();
         for (DungeonChestParser.Reward reward : rewards) {
             BazaarPrice price = database.findByName(reward.itemName());
-            Double unitSell = price == null ? null : positive(price.sellPrice());
-            boolean known = unitSell != null;
-            double total = unitSell == null ? 0.0 : unitSell * reward.quantity();
-            if (unitSell != null) rewardValue += total;
+            Double unitSell = resolveBazaarPrice(price, true);
+            boolean known = price != null;
+            double total = known ? unitSell * reward.quantity() : 0.0;
+            if (known) rewardValue += total;
             else missing.add(reward.itemName() + " x" + reward.quantity());
             valuedRewards.add(new DungeonChestParser.ValuedReward(reward.itemName(), reward.quantity(), unitSell, total, known));
         }
         double keyCost = 0.0;
         boolean keyMissing = false;
         if (requiresKey) {
-            Double keyBuy = keyPrice == null ? null : positive(keyPrice.buyPrice());
-            if (keyBuy == null) keyMissing = true; else keyCost = keyBuy;
+            Double keyBuy = resolveBazaarPrice(keyPrice, false);
+            if (keyPrice == null) keyMissing = true;
+            else keyCost = keyBuy;
         }
         double netProfit = calculateNetProfit(rewardValue, chestCost, keyCost,
                 requiresKey, keyMissing, !missing.isEmpty());
@@ -291,7 +292,16 @@ final class DungeonChestCalculator {
 
     private static int withAlpha(int color, int alpha) { return (color & 0x00FFFFFF) | ((alpha & 0xFF) << 24); }
 
-    private static Double positive(Double value) { return value != null && value > 0 ? value : null; }
+    /**
+     * A database row means the item is known even when its market value is zero.
+     * Only an absent row is a missing price; absent fields in an existing row
+     * are treated as zero rather than reported as missing.
+     */
+    static Double resolveBazaarPrice(BazaarPrice price, boolean sellPrice) {
+        if (price == null) return null;
+        Double value = sellPrice ? price.sellPrice() : price.buyPrice();
+        return value != null && Double.isFinite(value) && value >= 0.0 ? value : 0.0;
+    }
 
     private static String normalize(String value) { return value == null ? "" : value.replaceAll("\\s+", " ").trim(); }
 
